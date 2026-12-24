@@ -5,6 +5,76 @@ Agents that use local Model Context Protocol (MCP) servers over `stdio`. It
 mediates supported tool, resource, and prompt operations with local policy,
 inspection, approvals, auditing, and bounded recovery.
 
+## Architecture at a glance
+
+### OSI model position
+
+```mermaid
+flowchart TB
+    Agent["Embedding Agent"] --> Protocol["SecureProtocolClient"]
+    Protocol -->|"MCP over stdio"| Server["Local MCP server"]
+
+    subgraph OSI["OSI reference model"]
+        direction TB
+        L7["7. Application: Agent, SecureProtocol, and MCP"]
+        L6["6. Presentation"]
+        L5["5. Session"]
+        L4["4. Transport"]
+        L3["3. Network"]
+        L2["2. Data Link"]
+        L1["1. Physical"]
+        L7 --- L6 --- L5 --- L4 --- L3 --- L2 --- L1
+    end
+
+    Protocol -. "operates here" .-> L7
+```
+
+SecureProtocol is an application-layer library. Its local `stdio` connection
+is a process pipe, not a network transport or sandbox.
+
+### In an agent framework
+
+```mermaid
+flowchart LR
+    Agent["Embedding Agent"] --> Client["SecureProtocolClient: supported MCP operations"]
+    Config["Trusted application configuration: policy, capability grant, deadlines, quotas"] --> Client
+
+    subgraph Mediation["SecureProtocol mediation"]
+        Client --> Policy["Policy decision"]
+        Policy --> RequestInspection["Request inspection and risk tracking"]
+        RequestInspection --> Dispatch["Dispatch audit and capability reservation"]
+        Dispatch --> Adapter["Hardened stdio MCP adapter"]
+        Adapter --> Outcome["Content-free outcome record"]
+        Outcome --> ResponseInspection["Response inspection"]
+    end
+
+    Adapter -->|"MCP over stdio"| Server["Configured local MCP server"]
+    ResponseInspection -->|"released result"| Agent
+    ResponseInspection -->|"WithheldResult"| Agent
+```
+
+The client exposes only mediated tool, resource, and prompt operations. Policy
+denials and approval requirements stop dispatch; a withheld response may have
+been dispatched but is not released to the Agent.
+
+### OpenTelemetry and observability boundary
+
+```mermaid
+flowchart LR
+    Client["SecureProtocolClient"] -->|"when configured"| Recorder["AuditRecorder: secret-safe AuditEvent"]
+    Recorder --> Sink["ApplicationAuditSink"]
+    Sink --> Bridge["Application-provided OTel bridge"]
+    Bridge --> SDK["OpenTelemetry SDK"]
+    SDK --> Exporter["Configured exporter or backend"]
+
+    Recorder --> Local["Optional built-in sinks: JSONL or in-memory"]
+```
+
+SecureProtocol does not include an OpenTelemetry dependency or emit OTel spans.
+An application can configure an `ApplicationAuditSink` to translate
+secret-safe `AuditEvent` metadata into its own OTel events or spans and export
+them through its chosen OTel SDK configuration.
+
 > **Security boundary — cooperative trust:** SecureProtocol protects operations
 > that the embedding Agent sends through its supported API. It does not stop
 > malicious Python code in the same process from bypassing the library or
@@ -22,6 +92,10 @@ inspection, approvals, auditing, and bounded recovery.
 
 ## Contents
 
+- [Architecture at a glance](#architecture-at-a-glance)
+  - [OSI model position](#osi-model-position)
+  - [In an agent framework](#in-an-agent-framework)
+  - [OpenTelemetry and observability boundary](#opentelemetry-and-observability-boundary)
 - [Install](#install)
 - [Configure a local server](#configure-a-local-server)
 - [Security boundaries](#security-boundaries)
