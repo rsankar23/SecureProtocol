@@ -1,0 +1,17 @@
+# Python build artifacts
+build/
+dist/
+*.egg-info/
+
+# Virtual environments
+.venv/
+
+# Test and tool caches
+.coverage
+.hypothesis/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+
+# Jupyter-generated checkpoints
+.ipynb_checkpoints/

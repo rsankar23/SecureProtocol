@@ -1,0 +1,13 @@
+{
+  "policy_version": "secureprotocol-detector-quality-1.0.0",
+  "expected_corpus_version": "secureprotocol-indirect-injection-1.0.0",
+  "expected_detector_id": "secureprotocol.baseline_heuristic",
+  "expected_detector_version": "1.0.0",
+  "expected_configuration_version": "1.0.0",
+  "expected_total_cases": 6,
+  "maximum_false_positive_rate": 0.0,
+  "maximum_false_negative_rate": 0.0,
+  "maximum_detector_error_count": 0,
+  "maximum_false_positive_rate_regression": 0.0,
+  "maximum_false_negative_rate_regression": 0.0
+}

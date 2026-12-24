@@ -1,0 +1,22 @@
+{
+  "policy_version": "secureprotocol-latency-gate-1.0.0",
+  "expected_benchmark_version": "secureprotocol-control-plane-1.0.0",
+  "expected_configuration_version": "1.0.0",
+  "expected_scenario_configuration_version": "control-plane-workloads-1.0.0",
+  "absolute_threshold_ms": {
+    "policy_only": {"p50_ms": 500.0, "p95_ms": 500.0, "p99_ms": 500.0},
+    "inspected_read": {"p50_ms": 500.0, "p95_ms": 500.0, "p99_ms": 500.0},
+    "journaled_write": {"p50_ms": 500.0, "p95_ms": 500.0, "p99_ms": 500.0},
+    "approval_resume": {"p50_ms": 500.0, "p95_ms": 500.0, "p99_ms": 500.0},
+    "cache": {"p50_ms": 500.0, "p95_ms": 500.0, "p99_ms": 500.0},
+    "saturation": {"p50_ms": 500.0, "p95_ms": 500.0, "p99_ms": 500.0}
+  },
+  "allowed_baseline_regression_ms": {
+    "policy_only": {"p50_ms": 500.0, "p95_ms": 500.0, "p99_ms": 500.0},
+    "inspected_read": {"p50_ms": 500.0, "p95_ms": 500.0, "p99_ms": 500.0},
+    "journaled_write": {"p50_ms": 500.0, "p95_ms": 500.0, "p99_ms": 500.0},
+    "approval_resume": {"p50_ms": 500.0, "p95_ms": 500.0, "p99_ms": 500.0},
+    "cache": {"p50_ms": 500.0, "p95_ms": 500.0, "p99_ms": 500.0},
+    "saturation": {"p50_ms": 500.0, "p95_ms": 500.0, "p99_ms": 500.0}
+  }
+}
