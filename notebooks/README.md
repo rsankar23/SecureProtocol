@@ -169,7 +169,7 @@ field from verified notebook metadata.
 
 | Filename | Title | Purpose | Public API | Expected runtime | Local subprocess |
 | --- | --- | --- | --- | --- | --- |
-| _No runnable notebooks yet._ |  |  |  |  |  |
+| 01-future-mcp-demo.ipynb | Future single-agent MCP architecture scaffold | Maps deterministic local extension points for a VectorStore, prebuilt MCP server, and SecureProtocol-mediated FastMCP server. | `secureprotocol.LaunchSpec`, `secureprotocol.LaunchPolicy`, `secureprotocol.DeadlineBudget` | 5 seconds | no |
 
 For a runnable notebook, use its filename, metadata `title`, metadata `summary`,
 comma-separated metadata `public_api` values, metadata
