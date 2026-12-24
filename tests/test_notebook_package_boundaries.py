@@ -25,7 +25,7 @@ from secureprotocol.notebook_validation import (
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _SUPPORTED_NOTEBOOK_MINORS = (11, 12, 13)
 _NOTEBOOK_PACKAGES = frozenset(
-    {"fastmcp", "ipykernel", "langchain", "langgraph", "mcp", "nbclient", "nbformat"}
+    {"fastmcp", "ipykernel", "langchain", "langgraph", "mcp", "nbclient", "nbformat", "numpy"}
 )
 _WHEEL_NOTEBOOK_PACKAGES = frozenset({"ipykernel", "nbclient", "nbformat"})
 _LOCK_ENTRY = re.compile(r"^(?P<name>[a-z0-9][a-z0-9_.-]*)==(?P<version>[^\\\s]+)", re.MULTILINE)
@@ -106,6 +106,7 @@ def test_core_wheel_keeps_notebook_dependencies_optional(tmp_path: Path) -> None
         "ipykernel==6.29.5",
         "langchain[mcp]==1.7.1",
         "langgraph==1.3.2",
+        "numpy==2.4.3",
         "nbclient==0.10.0",
         "nbformat==5.10.4",
     } == set(configuration["dependency-groups"]["notebook-demo"])

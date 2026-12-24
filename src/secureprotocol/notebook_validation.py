@@ -291,6 +291,7 @@ _LOCKED_NOTEBOOK_PACKAGES = (
     "mcp",
     "nbclient",
     "nbformat",
+    "numpy",
 )
 _SUPPORTED_NOTEBOOK_PYTHON_MINORS = (11, 12, 13)
 _SAFE_KERNEL_ENVIRONMENT = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TZ")

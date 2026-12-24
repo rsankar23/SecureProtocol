@@ -170,6 +170,25 @@ no generated files in the repository. Keep all deterministic input in memory or
 in minimal, non-secret repository-owned fixtures. The notebook must retain no
 runtime output after normalization.
 
+## Local RAG-style MCP demo
+
+`01-future-mcp-demo.ipynb` requires the locked `notebook-demo` dependency group,
+including `langchain[mcp]`, LangGraph, FastMCP, MCP 2.x, and NumPy for
+LangChain's deterministic fake embedding. Its default runner searches two source
+sets: a bounded in-memory SecureProtocol vector corpus and an in-process FastMCP
+`search_arxiv` response with the checked-in sample server's result shape. It uses
+LangChain's native `MCPAdapter` and LangGraph's `StateGraph`, so validation stays
+offline and does not make an arXiv request.
+
+The repository has no prebuilt MCP server. For a deliberate live local search,
+start `notebooks/supporting_services/sample_fastmcp_server.py` over stdio or use
+the notebook's live-only `StdioTransport` factory. That factory passes no
+environment values and applies a five-second FastMCP client timeout. It is not
+part of automated execution. SecureProtocol does not currently provide a
+LangChain tool adapter, so native `MCPAdapter` calls are not mediated by
+SecureProtocol APIs. The notebook imports its listed public configuration types
+only as accurate references, not as an adapter integration claim.
+
 ## Catalog
 
 The Catalog contains one entry for each `runnable` notebook. The template is not
@@ -178,7 +197,7 @@ field from verified notebook metadata.
 
 | Filename | Title | Purpose | Public API | Expected runtime | Local subprocess |
 | --- | --- | --- | --- | --- | --- |
-| 01-future-mcp-demo.ipynb | Future single-agent MCP architecture scaffold | Maps deterministic local extension points for a VectorStore, prebuilt MCP server, and SecureProtocol-mediated FastMCP server. | `secureprotocol.LaunchSpec`, `secureprotocol.LaunchPolicy`, `secureprotocol.DeadlineBudget` | 5 seconds | no |
+| 01-future-mcp-demo.ipynb | Local RAG-style LangChain and LangGraph MCP demonstration | Retrieves a bounded SecureProtocol corpus and offline arXiv-shaped MCP records through native MCPAdapter tooling, then renders cited Markdown. | `secureprotocol.LaunchSpec`, `secureprotocol.LaunchPolicy`, `secureprotocol.DeadlineBudget` | 10 seconds | no |
 
 For a runnable notebook, use its filename, metadata `title`, metadata `summary`,
 comma-separated metadata `public_api` values, metadata
