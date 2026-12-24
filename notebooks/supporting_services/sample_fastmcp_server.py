@@ -14,7 +14,7 @@ from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 import xml.etree.ElementTree as ElementTree
 
-from mcp.server.fastmcp import FastMCP
+from fastmcp import FastMCP
 
 
 ARXIV_QUERY_URL = "https://export.arxiv.org/api/query"

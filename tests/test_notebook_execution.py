@@ -113,7 +113,7 @@ def _write_execution_collection(
         """class OperationRequest:\n    pass\n\n__all__ = [\"OperationRequest\"]\n""",
         encoding="utf-8",
     )
-    locked_packages = ("ipykernel", "nbclient", "nbformat")
+    locked_packages = notebook_validation._LOCKED_NOTEBOOK_PACKAGES
     (lock_root / f"py{sys.version_info.major}{sys.version_info.minor}.txt").write_text(
         "\n".join(
             f"{package}=={importlib.metadata.version(package)}"
