@@ -7,10 +7,11 @@ public Atom API and does not require credentials.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from http.client import HTTPException
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 import xml.etree.ElementTree as ElementTree
 
 from mcp.server.fastmcp import FastMCP
@@ -30,6 +31,30 @@ ATOM_NAMESPACE = "{http://www.w3.org/2005/Atom}"
 
 class ArxivSearchError(RuntimeError):
     """Raised when arXiv cannot supply a safe search result."""
+
+
+class _RejectRedirect(HTTPRedirectHandler):
+    """Prevent arXiv redirects from reaching an unintended destination."""
+
+    def redirect_request(
+        self,
+        request: Request,
+        _file_pointer: object,
+        status_code: int,
+        _message: str,
+        _headers: object,
+        _new_url: str,
+    ) -> Request:
+        raise HTTPError(
+            request.full_url,
+            status_code,
+            "arXiv redirects are not permitted",
+            None,
+            None,
+        )
+
+
+urlopen = build_opener(_RejectRedirect()).open
 
 
 server = FastMCP("sample-arxiv-search", log_level="ERROR")
@@ -77,6 +102,8 @@ def _entries(feed: bytes) -> Iterable[ElementTree.Element]:
         root = ElementTree.fromstring(feed)
     except ElementTree.ParseError as error:
         raise ArxivSearchError("arXiv returned malformed search results") from error
+    if root.tag != f"{ATOM_NAMESPACE}feed":
+        raise ArxivSearchError("arXiv returned an unexpected search result format")
     return root.findall(f"{ATOM_NAMESPACE}entry")
 
 
@@ -100,7 +127,7 @@ def _search(topic: str, max_results: int) -> list[dict[str, Any]]:
             feed = response.read(MAX_RESPONSE_BYTES + 1)
     except HTTPError as error:
         raise ArxivSearchError(f"arXiv search failed with HTTP status {error.code}") from error
-    except (TimeoutError, URLError, OSError) as error:
+    except (HTTPException, TimeoutError, URLError, OSError) as error:
         raise ArxivSearchError("arXiv search is unavailable or timed out") from error
 
     if len(feed) > MAX_RESPONSE_BYTES:

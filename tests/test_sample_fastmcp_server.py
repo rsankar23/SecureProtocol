@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+from http.client import IncompleteRead
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlparse
+from urllib.request import Request
 
 import pytest
 
@@ -101,6 +104,58 @@ def test_search_arxiv_rejects_invalid_limits_without_network_access(
         module.search_arxiv("MCP", max_results=11)
     with pytest.raises(ValueError, match="must be an integer"):
         module.search_arxiv("MCP", max_results=True)
+
+
+def test_search_arxiv_rejects_non_atom_xml(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = _load_server_module()
+    monkeypatch.setattr(
+        module,
+        "urlopen",
+        lambda *_args, **_kwargs: _Response(b"<html><body>Proxy error</body></html>"),
+    )
+
+    with pytest.raises(module.ArxivSearchError, match="unexpected search result format"):
+        module.search_arxiv("MCP")
+
+
+def test_search_arxiv_reports_incomplete_response(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = _load_server_module()
+
+    class IncompleteResponse:
+        def __enter__(self) -> IncompleteResponse:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        def read(self, _size: int) -> bytes:
+            raise IncompleteRead(b"<feed", 100)
+
+    monkeypatch.setattr(module, "urlopen", lambda *_args, **_kwargs: IncompleteResponse())
+
+    with pytest.raises(module.ArxivSearchError, match="unavailable or timed out"):
+        module.search_arxiv("MCP")
+
+
+def test_reject_redirect_handler_blocks_remote_redirects() -> None:
+    module = _load_server_module()
+    request = Request(module.ARXIV_QUERY_URL)
+
+    with pytest.raises(HTTPError, match="redirects are not permitted") as error:
+        module._RejectRedirect().redirect_request(
+            request,
+            None,
+            302,
+            "Found",
+            None,
+            "http://127.0.0.1/",
+        )
+
+    assert error.value.code == 302
 
 
 def test_search_arxiv_reports_malformed_feed_and_registers_one_tool(
