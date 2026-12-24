@@ -7,9 +7,10 @@ source distribution.
 
 ## Locked setup
 
-SecureProtocol supports Python 3.11 and newer compatible releases. Use the lock
-that matches the Python minor version, then install this checkout without resolving
-dependencies a second time:
+SecureProtocol's published package remains on MCP 1.27.0. The runnable MCP demo
+uses a separate dependency group and locked environment because LangChain's native
+MCP adapter requires MCP 2.x. Use the lock that matches the Python minor version,
+then install this checkout without resolving its MCP 1.x dependency a second time:
 
 | Python | Lock file |
 | --- | --- |
@@ -25,9 +26,17 @@ python -m pip install --no-deps --editable ".[notebook]"
 ```
 
 Replace `3.11` and `py311.txt` with the supported interpreter and matching lock
-file. The lock files pin and hash every resolved distribution. Updating notebook
-tooling requires regenerating every lock and validating the collection on Python
-3.11, 3.12, and 3.13.
+file. The lock files pin and hash every resolved distribution. Regenerate each lock
+from the separate demo group when updating notebook tooling:
+
+```bash
+uv pip compile --group notebook-demo --python-version 3.11 --generate-hashes --output-file requirements/notebook/py311.txt
+uv pip compile --group notebook-demo --python-version 3.12 --generate-hashes --output-file requirements/notebook/py312.txt
+uv pip compile --group notebook-demo --python-version 3.13 --generate-hashes --output-file requirements/notebook/py313.txt
+```
+
+The editable installation uses `--no-deps`, so it does not replace the locked MCP
+2.x demo environment with the package's published MCP 1.27.0 dependency.
 
 ## Collection contract
 

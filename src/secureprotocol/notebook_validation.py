@@ -283,7 +283,15 @@ def validate_static(repository_root: str | Path) -> ValidationReport:
 
 
 _MAXIMUM_EXECUTION_SECONDS = 120
-_LOCKED_NOTEBOOK_PACKAGES = ("ipykernel", "nbclient", "nbformat")
+_LOCKED_NOTEBOOK_PACKAGES = (
+    "fastmcp",
+    "ipykernel",
+    "langchain",
+    "langgraph",
+    "mcp",
+    "nbclient",
+    "nbformat",
+)
 _SUPPORTED_NOTEBOOK_PYTHON_MINORS = (11, 12, 13)
 _SAFE_KERNEL_ENVIRONMENT = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TZ")
 _EXECUTION_TEMPORARY_PREFIX = "secureprotocol-notebook-"

@@ -24,7 +24,10 @@ from secureprotocol.notebook_validation import (
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _SUPPORTED_NOTEBOOK_MINORS = (11, 12, 13)
-_NOTEBOOK_PACKAGES = frozenset({"ipykernel", "nbclient", "nbformat"})
+_NOTEBOOK_PACKAGES = frozenset(
+    {"fastmcp", "ipykernel", "langchain", "langgraph", "mcp", "nbclient", "nbformat"}
+)
+_WHEEL_NOTEBOOK_PACKAGES = frozenset({"ipykernel", "nbclient", "nbformat"})
 _LOCK_ENTRY = re.compile(r"^(?P<name>[a-z0-9][a-z0-9_.-]*)==(?P<version>[^\\\s]+)", re.MULTILINE)
 _LOCK_HASH = re.compile(r"^\s*--hash=sha256:[0-9a-f]{64}\s*\\?$", re.MULTILINE)
 
@@ -96,8 +99,16 @@ def test_core_wheel_keeps_notebook_dependencies_optional(tmp_path: Path) -> None
     }
 
     assert project["requires-python"] == ">=3.11"
-    assert _NOTEBOOK_PACKAGES <= notebook_dependencies
-    assert _NOTEBOOK_PACKAGES.isdisjoint(core_dependencies)
+    assert _WHEEL_NOTEBOOK_PACKAGES <= notebook_dependencies
+    assert (_NOTEBOOK_PACKAGES - {"mcp"}).isdisjoint(core_dependencies)
+    assert core_dependencies == {"mcp"}
+    assert {
+        "ipykernel==6.29.5",
+        "langchain[mcp]==1.7.1",
+        "langgraph==1.3.2",
+        "nbclient==0.10.0",
+        "nbformat==5.10.4",
+    } == set(configuration["dependency-groups"]["notebook-demo"])
 
     artifact_directory = tmp_path / "artifacts"
     subprocess.run(
@@ -109,10 +120,13 @@ def test_core_wheel_keeps_notebook_dependencies_optional(tmp_path: Path) -> None
     requirements = metadata.get_all("Requires-Dist", failobj=[])
 
     assert "notebook" in metadata.get_all("Provides-Extra", failobj=[])
-    for package_name in _NOTEBOOK_PACKAGES:
+    for package_name in _WHEEL_NOTEBOOK_PACKAGES:
         matching = [requirement for requirement in requirements if requirement.lower().startswith(package_name)]
         assert len(matching) == 1
         assert "extra == 'notebook'" in matching[0]
+
+    for package_name in _NOTEBOOK_PACKAGES - _WHEEL_NOTEBOOK_PACKAGES - {"mcp"}:
+        assert not any(requirement.lower().startswith(package_name) for requirement in requirements)
 
 
 @pytest.mark.parametrize("minor", _SUPPORTED_NOTEBOOK_MINORS)
@@ -135,6 +149,7 @@ def test_documented_locked_setup_has_a_hash_verified_lock_for_each_supported_min
 
     guide = (_PROJECT_ROOT / "notebooks" / "README.md").read_text(encoding="utf-8")
     assert f"requirements/notebook/py3{minor}.txt" in guide
+    assert "uv pip compile --group notebook-demo" in guide
     assert "python -m pip install --require-hashes -r requirements/notebook/py311.txt" in guide
     assert 'python -m pip install --no-deps --editable ".[notebook]"' in guide
 
@@ -186,8 +201,9 @@ def test_unsupported_notebook_interpreter_fails_before_notebook_selection(
     assert f"requirements/notebook/py3{minor}.txt" in violation.message
 
 
+@pytest.mark.parametrize("package_name", ("nbclient", "fastmcp"))
 def test_inconsistent_locked_environment_fails_before_notebook_selection(
-    monkeypatch: pytest.MonkeyPatch,
+    package_name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Reject version drift before runnable notebooks can execute.
 
@@ -200,8 +216,10 @@ def test_inconsistent_locked_environment_fails_before_notebook_selection(
         SimpleNamespace(version_info=SimpleNamespace(major=3, minor=11)),
     )
 
-    def inconsistent_version(package_name: str) -> str:
-        return "0" if package_name == "nbclient" else _lock_versions(_lock_path(11))[package_name]
+    def inconsistent_version(installed_package_name: str) -> str:
+        if installed_package_name == package_name:
+            return "0"
+        return _lock_versions(_lock_path(11))[installed_package_name]
 
     def notebook_selection_must_not_run(*_args: object, **_kwargs: object) -> object:
         raise AssertionError("notebook selection must not occur before environment validation")
