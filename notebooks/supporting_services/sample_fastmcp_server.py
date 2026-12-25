@@ -57,7 +57,7 @@ class _RejectRedirect(HTTPRedirectHandler):
 urlopen = build_opener(_RejectRedirect()).open
 
 
-server = FastMCP("sample-arxiv-search", log_level="ERROR")
+server = FastMCP("sample-arxiv-search")
 
 
 def _normalize_topic(topic: str) -> str:

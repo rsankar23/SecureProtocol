@@ -38,6 +38,26 @@ uv pip compile --group notebook-demo --python-version 3.13 --generate-hashes --o
 The editable installation uses `--no-deps`, so it does not replace the locked MCP
 2.x demo environment with the package's published MCP 1.27.0 dependency.
 
+## Test environments
+
+Run the core package suite in an MCP 1.27.0 environment because the published
+package and its adapter tests target that version:
+
+```bash
+python -m pip install --editable ".[test]"
+python -m pytest -q -m "not notebook_demo"
+```
+
+Run the notebook-demo and local RAG tests in the separately locked MCP 2.x
+environment above:
+
+```bash
+python -m pytest -q -m notebook_demo
+```
+
+Do not combine the two environments: LangChain's native MCP adapter requires MCP
+2.x, while the core adapter suite verifies the published MCP 1.27.0 boundary.
+
 ## Collection contract
 
 - Keep Demo_Notebooks in this `notebooks/` directory. Do not place them in `src/`.
@@ -173,21 +193,24 @@ runtime output after normalization.
 ## Local RAG-style MCP demo
 
 `01-future-mcp-demo.ipynb` requires the locked `notebook-demo` dependency group,
-including `langchain[mcp]`, LangGraph, FastMCP, MCP 2.x, and NumPy for
-LangChain's deterministic fake embedding. Its default runner searches two source
-sets: a bounded in-memory SecureProtocol vector corpus and an in-process FastMCP
-`search_arxiv` response with the checked-in sample server's result shape. It uses
-LangChain's native `MCPAdapter` and LangGraph's `StateGraph`, so validation stays
-offline and does not make an arXiv request.
+including `langchain[mcp]`, LangGraph, FastMCP, MCP 2.x, and NumPy for the pinned
+demo environment. Its default runner searches two bounded MCP source sets through
+the same native LangChain `MCPAdapter`: the checked-in
+`sample_local_rag_server.py` `search_local_knowledge` tool and an in-process
+offline `search_arxiv` tool with the checked-in arXiv server's result shape. The
+LangGraph merges their provenance into cited Markdown, and validation stays
+offline without making an arXiv request.
 
 The repository has no prebuilt MCP server. For a deliberate live local search,
-start `notebooks/supporting_services/sample_fastmcp_server.py` over stdio or use
-the notebook's live-only `StdioTransport` factory. That factory passes no
-environment values and applies a five-second FastMCP client timeout. It is not
-part of automated execution. SecureProtocol does not currently provide a
-LangChain tool adapter, so native `MCPAdapter` calls are not mediated by
-SecureProtocol APIs. The notebook imports its listed public configuration types
-only as accurate references, not as an adapter integration claim.
+start `notebooks/supporting_services/sample_local_rag_server.py` for the local
+knowledge source and `notebooks/supporting_services/sample_fastmcp_server.py` for
+the arXiv source, or use the notebook's live-only `StdioTransport` factories.
+Those factories pass no environment values and apply a five-second FastMCP client
+timeout. They are not part of automated execution. SecureProtocol does not
+currently provide a LangChain tool adapter, so native `MCPAdapter` calls are not
+mediated by SecureProtocol APIs. The notebook imports its listed public
+configuration types only as accurate references, not as an adapter integration
+claim.
 
 ## Catalog
 
@@ -197,7 +220,7 @@ field from verified notebook metadata.
 
 | Filename | Title | Purpose | Public API | Expected runtime | Local subprocess |
 | --- | --- | --- | --- | --- | --- |
-| 01-future-mcp-demo.ipynb | Local RAG-style LangChain and LangGraph MCP demonstration | Retrieves a bounded SecureProtocol corpus and offline arXiv-shaped MCP records through native MCPAdapter tooling, then renders cited Markdown. | `secureprotocol.LaunchSpec`, `secureprotocol.LaunchPolicy`, `secureprotocol.DeadlineBudget` | 10 seconds | no |
+| 01-future-mcp-demo.ipynb | Local RAG-style LangChain and LangGraph MCP demonstration | Retrieves bounded local RAG and offline arXiv-shaped MCP records through native MCPAdapter tooling, then renders merged cited Markdown. | `secureprotocol.LaunchSpec`, `secureprotocol.LaunchPolicy`, `secureprotocol.DeadlineBudget` | 10 seconds | no |
 
 For a runnable notebook, use its filename, metadata `title`, metadata `summary`,
 comma-separated metadata `public_api` values, metadata

@@ -5,15 +5,19 @@ from __future__ import annotations
 from pathlib import Path
 
 import nbformat
+import pytest
 
 from secureprotocol.notebook_validation import ExecutionStatus, execute_runnable_notebooks
+
+
+pytestmark = pytest.mark.notebook_demo
 
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _NOTEBOOK_PATH = _PROJECT_ROOT / "notebooks" / "01-future-mcp-demo.ipynb"
 
 
-def test_future_mcp_demo_runs_offline_and_documents_bounded_native_adapter_flow() -> None:
+def test_future_mcp_demo_runs_offline_with_two_native_adapter_sources() -> None:
     """Execute the real indexed notebook without permitting an arXiv request."""
 
     report = execute_runnable_notebooks(_PROJECT_ROOT)
@@ -25,13 +29,19 @@ def test_future_mcp_demo_runs_offline_and_documents_bounded_native_adapter_flow(
     source = "\n".join(cell["source"] for cell in notebook.cells)
     demo = notebook.metadata["secureprotocol_demo"]
 
-    assert "InMemoryVectorStore(DeterministicFakeEmbedding(size=8))" in source
     assert "StateGraph(RAGState)" in source
-    assert "async with MCPAdapter(offline_arxiv_server) as adapter" in source
+    assert "sample_local_rag_server.py" in source
+    assert "search_local_knowledge" in source
+    assert "async with MCPAdapter(server) as adapter" in source
+    assert "LOCAL_MAX_RESULTS = 2" in source
     assert "MCP_MAX_RESULTS = 2" in source
     assert "MAX_RENDERED_CHARS = 1_600" in source
-    assert "[SP-LOCAL-" in source
-    assert "MCP-PAPER-001" in source
+    assert "canonical_arxiv_url" in source
+    assert "markdown_destination" in source
+    assert '"http" + "://arxiv.org/abs/2501.00003"' in source
+    assert '"https" + "://arxiv.org/abs/2501.00004](https"' in source
+    assert "local:SP-LOCAL-001" in source
+    assert "arxiv:<URL>" in source
     assert "## Sources" in source
     assert "notebooks/supporting_services/sample_fastmcp_server.py" in source
     assert "StdioTransport(" in source

@@ -400,3 +400,19 @@ def test_execution_fixture_copy_requires_tracked_bounded_files(tmp_path: Path) -
     (fixture.parent / "untracked.py").write_text("print('untracked')\n", encoding="utf-8")
     with pytest.raises(OSError, match="must be tracked"):
         notebook_validation._copy_repository_fixtures(root, tmp_path / "rejected-fixtures")
+
+
+def test_execution_supporting_service_copy_requires_tracked_bounded_files(tmp_path: Path) -> None:
+    root = _write_collection(tmp_path, {"00-template.ipynb": _template_document()})
+    service = root / "notebooks" / "supporting_services" / "server.py"
+    service.parent.mkdir()
+    service.write_text("server = object()\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(root), "add", str(service.relative_to(root))], check=True)
+    destination = tmp_path / "isolated-services"
+
+    notebook_validation._copy_repository_supporting_services(root, destination)
+
+    assert (destination / "server.py").read_text(encoding="utf-8") == "server = object()\n"
+    (service.parent / "untracked.py").write_text("server = object()\n", encoding="utf-8")
+    with pytest.raises(OSError, match="must be tracked"):
+        notebook_validation._copy_repository_supporting_services(root, tmp_path / "rejected-services")

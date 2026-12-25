@@ -17,6 +17,9 @@ import secureprotocol.notebook_validation as notebook_validation
 from secureprotocol.notebook_validation import ExecutionStatus, execute_runnable_notebooks
 
 
+pytestmark = pytest.mark.notebook_demo
+
+
 _CATALOG_HEADER = "| Filename | Title | Purpose | Public API | Expected runtime | Local subprocess |"
 _CATALOG_DIVIDER = "| --- | --- | --- | --- | --- | --- |"
 

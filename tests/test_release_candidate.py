@@ -30,7 +30,7 @@ def test_release_candidate_report_maps_every_distribution_requirement() -> None:
 def test_release_candidate_wheel_contains_only_runtime_files_and_expected_metadata(
     tmp_path: Path,
 ) -> None:
-    """A gated wheel excludes local security artifacts and declares only its intended dependency."""
+    """A gated wheel excludes local artifacts and declares runtime and optional dependencies."""
     wheel_dir = tmp_path / "wheelhouse"
     subprocess.run(
         [sys.executable, "-m", "build", "--wheel", "--outdir", str(wheel_dir)],
@@ -66,4 +66,11 @@ def test_release_candidate_wheel_contains_only_runtime_files_and_expected_metada
     assert metadata["Name"] == "secureprotocol"
     assert metadata["Version"] == "0.1.0"
     assert metadata["Requires-Python"] == ">=3.11"
-    assert metadata.get_all("Requires-Dist") == ["mcp==1.27.0"]
+    requirements = metadata.get_all("Requires-Dist")
+    assert "mcp==1.27.0" in requirements
+    assert set(metadata.get_all("Provides-Extra")) == {"notebook", "test"}
+    assert {
+        "ipykernel==6.29.5; extra == 'notebook'",
+        "nbclient==0.10.0; extra == 'notebook'",
+        "nbformat==5.10.4; extra == 'notebook'",
+    } <= set(requirements)

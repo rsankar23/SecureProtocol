@@ -63,6 +63,9 @@ path = "build_hooks.py"
 [tool.pytest.ini_options]
 addopts = "--strict-config --strict-markers"
 testpaths = ["tests"]
+markers = [
+  "notebook_demo: requires the locked MCP 2.x notebook-demo environment",
+]
 
 [tool.coverage.run]
 branch = true

@@ -13,6 +13,9 @@ from urllib.request import Request
 import pytest
 
 
+pytestmark = pytest.mark.notebook_demo
+
+
 _SERVER_PATH = (
     Path(__file__).resolve().parents[1]
     / "notebooks"

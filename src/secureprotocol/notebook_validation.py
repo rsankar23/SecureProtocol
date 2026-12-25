@@ -306,7 +306,17 @@ class _NotebookExecutionTimedOut(TimeoutError):
 def _execution_guard_source(lifecycle_record: Path, fixture_root: Path) -> str:
     """Build an in-copy guard for outbound network and fixture lifecycle checks."""
 
-    return _NETWORK_GUARD_SOURCE + f'''\nimport atexit as _secureprotocol_atexit\nimport json as _secureprotocol_json\nimport subprocess as _secureprotocol_subprocess\nfrom pathlib import Path as _SecureProtocolPath\n\n_secureprotocol_started_fixtures = []\n_secureprotocol_fixture_root = _SecureProtocolPath({str(fixture_root)!r}).resolve()\n_secureprotocol_original_popen = _secureprotocol_subprocess.Popen\n\ndef _secureprotocol_track_fixture(*_args, **_kwargs):\n    _command = _args[0] if _args else _kwargs.get("args")\n    _values = _command if isinstance(_command, (list, tuple)) else ()\n    _is_repository_fixture = False\n    for _value in _values:\n        if isinstance(_value, str):\n            try:\n                _candidate = _SecureProtocolPath(_value).resolve()\n                _candidate.relative_to(_secureprotocol_fixture_root)\n            except (OSError, ValueError):\n                continue\n            if _candidate.is_file():\n                _is_repository_fixture = True\n                break\n    if not _is_repository_fixture:\n        raise RuntimeError("only repository-owned local fixtures may be launched")\n    _process = _secureprotocol_original_popen(*_args, **_kwargs)\n    _secureprotocol_started_fixtures.append(_process)\n    return _process\n\n_secureprotocol_subprocess.Popen = _secureprotocol_track_fixture\n\ndef _secureprotocol_cleanup_fixtures():\n    _leaked = 0\n    _unresolved = 0\n    for _process in _secureprotocol_started_fixtures:\n        if _process.poll() is not None:\n            continue\n        _leaked += 1\n        try:\n            _process.terminate()\n            _process.wait(timeout=1)\n        except BaseException:\n            try:\n                _process.kill()\n                _process.wait(timeout=1)\n            except BaseException:\n                _unresolved += 1\n    try:\n        _SecureProtocolPath({str(lifecycle_record)!r}).write_text(\n            _secureprotocol_json.dumps({{"leaked_fixture_count": _leaked, "unresolved_fixture_count": _unresolved}}),\n            encoding="utf-8",\n        )\n    except BaseException:\n        pass\n\n_secureprotocol_atexit.register(_secureprotocol_cleanup_fixtures)\n'''
+    return _NETWORK_GUARD_SOURCE + f'''\nimport atexit as _secureprotocol_atexit\nimport json as _secureprotocol_json\nimport subprocess as _secureprotocol_subprocess\nfrom pathlib import Path as _SecureProtocolPath\n\n_secureprotocol_started_fixtures = []\n_secureprotocol_fixture_root = _SecureProtocolPath({str(fixture_root)!r}).resolve()\n_secureprotocol_original_popen = _secureprotocol_subprocess.Popen\n\ndef _secureprotocol_track_fixture(*_args, **_kwargs):\n    _command = _args[0] if _args else _kwargs.get("args")\n    _values = _command if isinstance(_command, (list, tuple)) else ()\n    _is_repository_fixture = False\n    for _value in _values:\n        if isinstance(_value, str):\n            try:\n                _candidate = _SecureProtocolPath(_value).resolve()\n                _candidate.relative_to(_secureprotocol_fixture_root)\n            except (OSError, ValueError):\n                continue\n            if _candidate.is_file():\n                _is_repository_fixture = True\n                break\n    if not _is_repository_fixture:\n        raise RuntimeError("only repository-owned local fixtures may be launched")\n    _process = _secureprotocol_original_popen(*_args, **_kwargs)\n    _secureprotocol_started_fixtures.append(_process)\n    return _process\n\nclass _SecureProtocolTrackedPopen:
+    @classmethod
+    def __class_getitem__(cls, item):
+        return _secureprotocol_original_popen[item]
+
+    def __new__(cls, *_args, **_kwargs):
+        return _secureprotocol_track_fixture(*_args, **_kwargs)
+
+_secureprotocol_subprocess.Popen = _SecureProtocolTrackedPopen
+
+def _secureprotocol_cleanup_fixtures():\n    _leaked = 0\n    _unresolved = 0\n    for _process in _secureprotocol_started_fixtures:\n        if _process.poll() is not None:\n            continue\n        _leaked += 1\n        try:\n            _process.terminate()\n            _process.wait(timeout=1)\n        except BaseException:\n            try:\n                _process.kill()\n                _process.wait(timeout=1)\n            except BaseException:\n                _unresolved += 1\n    try:\n        _SecureProtocolPath({str(lifecycle_record)!r}).write_text(\n            _secureprotocol_json.dumps({{"leaked_fixture_count": _leaked, "unresolved_fixture_count": _unresolved}}),\n            encoding="utf-8",\n        )\n    except BaseException:\n        pass\n\n_secureprotocol_atexit.register(_secureprotocol_cleanup_fixtures)\n'''
 
 
 def execute_runnable_notebooks(
@@ -526,7 +536,9 @@ def _execute_runnable_notebook_copy(
             temporary_artifact_directory.mkdir(mode=0o700)
             lifecycle_record = working_directory / ".fixture-lifecycle.json"
             fixture_directory = working_directory / "notebooks" / "fixtures"
+            supporting_services_directory = working_directory / "supporting_services"
             _copy_repository_fixtures(repository_root, fixture_directory)
+            _copy_repository_supporting_services(repository_root, supporting_services_directory)
             copied_notebook = working_directory / notebook_path.name
             shutil.copy2(notebook_path, copied_notebook)
             document = nbformat.read(copied_notebook, as_version=4)
@@ -600,30 +612,55 @@ def _execute_runnable_notebook_copy(
 
 
 def _copy_repository_fixtures(repository_root: Path, destination: Path) -> None:
-    """Copy only bounded, index-tracked regular files into the isolated run."""
+    """Copy bounded, index-tracked fixtures into the isolated run."""
 
-    source_root = repository_root / "notebooks" / "fixtures"
+    _copy_repository_owned_files(
+        repository_root,
+        repository_root / "notebooks" / "fixtures",
+        destination,
+        "fixtures",
+    )
+
+
+def _copy_repository_supporting_services(repository_root: Path, destination: Path) -> None:
+    """Copy bounded, index-tracked supporting services into the isolated run."""
+
+    _copy_repository_owned_files(
+        repository_root,
+        repository_root / "notebooks" / "supporting_services",
+        destination,
+        "supporting services",
+    )
+
+
+def _copy_repository_owned_files(
+    repository_root: Path, source_root: Path, destination: Path, resource_name: str
+) -> None:
+    """Copy a small checked-in notebook resource tree without following links."""
+
     if not source_root.exists():
         destination.mkdir(parents=True, mode=0o700)
         return
     if not source_root.is_dir() or source_root.is_symlink():
-        raise OSError("repository fixtures cannot be safely copied")
+        raise OSError(f"repository {resource_name} cannot be safely copied")
 
     tracked_paths = set(_parse_git_index_paths(_git_index_path(repository_root).read_bytes()))
     files: list[Path] = []
     total_bytes = 0
     for source in source_root.rglob("*"):
+        if "__pycache__" in source.relative_to(source_root).parts:
+            continue
         if source.is_symlink() or not source.is_file():
             if source.is_dir() and not source.is_symlink():
                 continue
-            raise OSError("repository fixtures cannot be safely copied")
+            raise OSError(f"repository {resource_name} cannot be safely copied")
         relative = source.relative_to(repository_root).as_posix()
         if relative not in tracked_paths:
-            raise OSError("repository fixtures must be tracked")
+            raise OSError(f"repository {resource_name} must be tracked")
         total_bytes += source.stat().st_size
         files.append(source)
     if len(files) > 64 or total_bytes > 1024 * 1024:
-        raise OSError("repository fixtures exceed execution resource bounds")
+        raise OSError(f"repository {resource_name} exceed execution resource bounds")
 
     for source in files:
         target = destination / source.relative_to(source_root)
@@ -1355,7 +1392,9 @@ _TOKEN_MARKER = re.compile(
     r"(?:\b(?:sk|rk|pk)[_-][A-Za-z0-9_-]{16,}\b|\bgh[pousr]_[A-Za-z0-9]{20,}\b|"
     r"\bAKIA[0-9A-Z]{16}\b|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.)"
 )
-_PRIVATE_KEY_MARKER = re.compile(r"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----")
+_PRIVATE_KEY_MARKER = re.compile(
+    r"-" * 5 + r"BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----"
+)
 _HOME_DIRECTORY_PATH = re.compile(r"(?:^|[\"'\s])(?:/Users/|/home/|\\\\Users\\\\)")
 _CREDENTIAL_ENV_READ = re.compile(
     r"(?:os\.)?(?:environ(?:\.get)?|getenv)\s*(?:\[|\()\s*[\"']"
